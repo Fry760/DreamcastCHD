@@ -20,3 +20,8 @@ A standalone drag-and-drop macOS utility that converts Sega Dreamcast disc image
 1. Launch **DreamcastCHD**.
 2. Drag and drop one or more `.cdi`, `.gdi`, or `.cue` files onto the window.
 3. Wait for extraction and CHD compression to complete—your `.chd` file will be saved next to the source image (or in your chosen output folder).
+
+## Credits & Underlying Tools
+DreamcastCHD is a native macOS GUI wrapper and multi-session ISO/LBA processor built on top of two essential open-source command-line utilities:
+- **[cdirip](https://github.com)** (originally by DeXT / Lawrence Williams, licensed under GPL-2.0) — Extracts tracks and session metadata from DiscJuggler `.cdi` images.
+- **[chdman](https://github.com)** (part of MAME by Aaron Giles and the MAMEdev team) — Compresses disc tracks into MAME Compressed Hunks of Data (`.chd`) format.
