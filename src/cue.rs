@@ -1331,7 +1331,7 @@ pub fn scramble_boot_binary(extracted_dir: &Path) -> Result<Option<String>, Stri
         };
         let upper = name.to_ascii_uppercase();
         if upper == "1ST_READ.BIN" || upper == "0WINCEOS.BIN" {
-            let mut data = fs::read(&path).map_err(|e| format!("Failed to read {name}: {e}"))?;
+            let data = fs::read(&path).map_err(|e| format!("Failed to read {name}: {e}"))?;
             let scrambled = dreamcast_scramble_bytes(&data);
             fs::write(&path, &scrambled).map_err(|e| format!("Failed to write scrambled {name}: {e}"))?;
             return Ok(Some(name.to_string()));

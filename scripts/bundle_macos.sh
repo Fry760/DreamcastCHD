@@ -42,13 +42,11 @@ copy_tool() {
         exit 1
     fi
 
-for tool in cdirip chdman mkisofs; do
     copy_tool "$tool"
 done
 
 # Bundle all non-system dylibs into Contents/Frameworks/ and rewrite load paths
 if command -v dylibbundler >/dev/null 2>&1; then
-    for tool in cdirip chdman mkisofs; do
         dylibbundler -od -b \
             -x "$BIN_DIR/$tool" \
             -d "$FRAMEWORKS_DIR" \

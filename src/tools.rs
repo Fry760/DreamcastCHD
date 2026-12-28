@@ -5,7 +5,6 @@ use std::path::{Path, PathBuf};
 pub struct ToolPaths {
     pub cdirip: Option<PathBuf>,
     pub chdman: Option<PathBuf>,
-    pub mkisofs: Option<PathBuf>,
 }
 
 impl ToolPaths {
@@ -13,7 +12,6 @@ impl ToolPaths {
         Self {
             cdirip: locate_tool("cdirip"),
             chdman: locate_tool("chdman"),
-            mkisofs: locate_tool("mkisofs"),
         }
     }
 }

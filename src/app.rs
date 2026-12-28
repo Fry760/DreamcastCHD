@@ -334,7 +334,6 @@ impl DreamcastChdApp {
                 {
                     self.tools = ToolPaths::detect();
                 }
-                tool_pill(ui, "mkisofs", self.tools.mkisofs.as_deref());
                 tool_pill(ui, "cdirip", self.tools.cdirip.as_deref());
                 tool_pill(ui, "chdman", self.tools.chdman.as_deref());
             });
