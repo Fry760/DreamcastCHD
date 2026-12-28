@@ -1,0 +1,9 @@
+/target/
+/dist/
+.DS_Store
+*.chd
+*.cdi
+*.gdi
+*.bin
+*.iso
+*.wav
