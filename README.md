@@ -1,6 +1,6 @@
 # DreamcastCHD (v1.1.0) for macOS
 
-A standalone drag-and-drop macOS utility that converts Sega Dreamcast disc images (`.cdi`, `.gdi`, `.cue`) into compressed `.chd` files ready for Analogue Pocket, Flycast, and MAME.
+A standalone drag-and-drop macOS utility that converts Sega Dreamcast disc images (`.cdi`, `.gdi`, `.cue`) into compressed `.chd` files ready for Dreamcast emulators like Flycast, Redream, and MAME.
 
 ## Features
 - **Zero External Dependencies:** Bundles `cdirip`, `chdman`, and all required libraries inside `DreamcastCHD.app`—no Homebrew or Terminal setup required.
