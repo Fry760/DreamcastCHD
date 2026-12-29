@@ -1,4 +1,4 @@
-# DreamcastCHD (v1.0.1) for macOS
+# DreamcastCHD (v1.1.0) for macOS
 
 A standalone drag-and-drop macOS utility that converts Sega Dreamcast disc images (`.cdi`, `.gdi`, `.cue`) into compressed `.chd` files ready for Analogue Pocket, Flycast, and MAME.
 
@@ -11,7 +11,7 @@ A standalone drag-and-drop macOS utility that converts Sega Dreamcast disc image
 - **Built-In Rip Warnings:** Automatically flags Windows CE titles (`0WINCEOS.BIN`) and older non-self-boot single-track rips (Utopia Boot Disc images) that may not auto-boot from `.cdi`.
 
 ## Installation & First Launch (macOS Gatekeeper)
-1. Open `DreamcastCHD-1.0.1.dmg` and drag **DreamcastCHD.app** into your **Applications** folder.
+1. Open `DreamcastCHD-1.1.0.dmg` and drag **DreamcastCHD.app** into your **Applications** folder.
 2. Because this open-source app is ad-hoc signed rather than notarized with an Apple Developer certificate, macOS may show an *"unidentified developer"* prompt on first launch:
    - **Right-click** (or Control-click) **DreamcastCHD.app** in Applications and choose **Open**, then click **Open** in the dialog.
    - *(Alternatively, run `xattr -cr /Applications/DreamcastCHD.app` in Terminal.)*
