@@ -25,24 +25,27 @@ jobs:
       - name: Compile cdirip.exe from source
         shell: pwsh
         run: |
-          git clone https://github.com $env:TEMP\cdirip
-          gcc -O2 $env:TEMP\cdirip\cdirip.c $env:TEMP\cdirip\buffer.c $env:TEMP\cdirip\audio.c -o $env:TEMP\cdirip.exe
+          gh repo clone jozip/cdirip "$env:TEMP\cdirip"
+          gcc -O2 "$env:TEMP\cdirip\cdirip.c" "$env:TEMP\cdirip\buffer.c" "$env:TEMP\cdirip\audio.c" -o "$env:TEMP\cdirip.exe"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Download chdman.exe from official MAME release
         shell: pwsh
         run: |
-          $release = Invoke-RestMethod -Uri "https://github.com"
-          $asset = $release.assets | Where-Object { $_.name -match "b_64bit\.exe$" } | Select-Object -First 1
-          Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $env:TEMP\mame.exe
-          7z x $env:TEMP\mame.exe chdman.exe -o"$env:TEMP\mame_extract" -y
+          gh release download --repo mamedev/mame --pattern "*b_64bit.exe" --dir "$env:TEMP\mame_dl"
+          $mameExe = Get-ChildItem "$env:TEMP\mame_dl\*.exe" | Select-Object -First 1
+          7z x $mameExe.FullName chdman.exe -o"$env:TEMP\mame_extract" -y
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Package DreamcastCHD-Windows-x64.zip
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist\DreamcastCHD\bin | Out-Null
           Copy-Item target\release\DreamcastCHD.exe dist\DreamcastCHD\DreamcastCHD.exe
-          Copy-Item $env:TEMP\cdirip.exe dist\DreamcastCHD\bin\cdirip.exe
-          Copy-Item $env:TEMP\mame_extract\chdman.exe dist\DreamcastCHD\bin\chdman.exe
+          Copy-Item "$env:TEMP\cdirip.exe" dist\DreamcastCHD\bin\cdirip.exe
+          Copy-Item "$env:TEMP\mame_extract\chdman.exe" dist\DreamcastCHD\bin\chdman.exe
           Copy-Item README.md dist\DreamcastCHD\README.md
           $tag = if ($env:GITHUB_REF_NAME -like "v*") { $env:GITHUB_REF_NAME.TrimStart("v") } else { "1.1.0" }
           Compress-Archive -Path dist\DreamcastCHD\* -DestinationPath "dist\DreamcastCHD-$tag-Windows-x64.zip"
