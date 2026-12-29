@@ -33,9 +33,14 @@ jobs:
       - name: Download chdman.exe from official MAME release
         shell: pwsh
         run: |
-          gh release download --repo mamedev/mame --pattern "*b_64bit.exe" --dir "$env:TEMP\mame_dl"
-          $mameExe = Get-ChildItem "$env:TEMP\mame_dl\*.exe" | Select-Object -First 1
-          7z x $mameExe.FullName chdman.exe -o"$env:TEMP\mame_extract" -y
+          New-Item -ItemType Directory -Force -Path "$env:TEMP\mame_dl", "$env:TEMP\mame_extract" | Out-Null
+          $assets = (gh release view --repo mamedev/mame --json assets | ConvertFrom-Json).assets
+          $asset = $assets | Where-Object { $_.name -match "(64bit|x64).*\.(exe|zip)$" } | Select-Object -First 1
+          if (-not $asset) { throw "Could not find 64-bit Windows asset in mamedev/mame latest release" }
+          Write-Host "Downloading $($asset.name)..."
+          gh release download --repo mamedev/mame --pattern $asset.name --dir "$env:TEMP\mame_dl"
+          $archive = Get-ChildItem "$env:TEMP\mame_dl" | Select-Object -First 1
+          7z e $archive.FullName chdman.exe -r -o"$env:TEMP\mame_extract" -y
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
