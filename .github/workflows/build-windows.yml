@@ -1,0 +1,54 @@
+name: Build Windows Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build DreamcastCHD.exe
+        run: cargo build --release
+
+      - name: Compile cdirip.exe from source
+        shell: pwsh
+        run: |
+          git clone https://github.com $env:TEMP\cdirip
+          gcc -O2 $env:TEMP\cdirip\cdirip.c $env:TEMP\cdirip\buffer.c $env:TEMP\cdirip\audio.c -o $env:TEMP\cdirip.exe
+
+      - name: Download chdman.exe from official MAME release
+        shell: pwsh
+        run: |
+          $release = Invoke-RestMethod -Uri "https://github.com"
+          $asset = $release.assets | Where-Object { $_.name -match "b_64bit\.exe$" } | Select-Object -First 1
+          Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $env:TEMP\mame.exe
+          7z x $env:TEMP\mame.exe chdman.exe -o"$env:TEMP\mame_extract" -y
+
+      - name: Package DreamcastCHD-Windows-x64.zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist\DreamcastCHD\bin | Out-Null
+          Copy-Item target\release\DreamcastCHD.exe dist\DreamcastCHD\DreamcastCHD.exe
+          Copy-Item $env:TEMP\cdirip.exe dist\DreamcastCHD\bin\cdirip.exe
+          Copy-Item $env:TEMP\mame_extract\chdman.exe dist\DreamcastCHD\bin\chdman.exe
+          Copy-Item README.md dist\DreamcastCHD\README.md
+          $tag = if ($env:GITHUB_REF_NAME -like "v*") { $env:GITHUB_REF_NAME.TrimStart("v") } else { "1.1.0" }
+          Compress-Archive -Path dist\DreamcastCHD\* -DestinationPath "dist\DreamcastCHD-$tag-Windows-x64.zip"
+
+      - name: Upload Windows ZIP to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/DreamcastCHD-*-Windows-x64.zip

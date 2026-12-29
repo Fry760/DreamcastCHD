@@ -414,6 +414,18 @@ fn run_job(
     }
 }
 
+
+fn apply_no_window(cmd: &mut Command) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    #[cfg(not(windows))]
+    let _ = cmd;
+}
+
 fn run_logged_command(
     label: &str,
     cmd: &mut Command,
@@ -423,6 +435,7 @@ fn run_logged_command(
     cancel: &AtomicBool,
     repaint: &dyn Fn(),
 ) -> Result<(HashMap<u32, cue::TrackMeta>, Vec<String>), JobError> {
+    apply_no_window(cmd);
     let mut child = cmd
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -529,6 +542,7 @@ fn run_chdman(
         }
     }
 
+    apply_no_window(&mut cmd);
     let mut child = cmd
         .spawn()
         .map_err(|e| JobError::Failed(format!("Failed to launch chdman: {e}")))?;
