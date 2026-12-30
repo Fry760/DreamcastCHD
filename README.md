@@ -7,7 +7,7 @@ A standalone drag-and-drop macOS utility that converts Sega Dreamcast disc image
 - **Universal `.cdi` Support (DiscJuggler v2.0, v3.0, and v3.5):**
   - Automatically handles standard **Audio/Data** `.cdi` rips and multi-track CDDA audio discs.
   - Automatically detects **Data/Data** self-boot `.cdi` rips (both Session-1 data and Session-2 data layouts), rebasing ISO9660 directory tables, descrambling `1ST_READ.BIN` when needed, and patching GD-ROM FAD offsets (`+150`) so games boot cleanly without manual fixes.
-- **Direct `.gdi` and `.cue` Compression:** Drop `.gdi` or `.cue` sets directly for fast `chdman createcd` compression with live progress.
+- **Direct `.gdi` and `.cue` Compression (Analogue Pocket Ready):** Drop Redump `.gdi` sets directly to produce genuine two-area GD-ROM `.chd` files compatible with the [Pocket Dreamcast web converter](https://github.io) (note: `.cdi`-sourced `.chd` files are single-density MIL-CD images intended for Flycast, Redream, and MAME).
 - **Built-In Rip Warnings:** Automatically flags Windows CE titles (`0WINCEOS.BIN`) and older non-self-boot single-track rips (Utopia Boot Disc images) that may not auto-boot from `.cdi`.
 
 ## Installation & First Launch (macOS Gatekeeper)
