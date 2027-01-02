@@ -38,7 +38,8 @@ jobs:
           mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/bin" "$APP/Contents/Frameworks"
           cp target/release/RetroCHD "$APP/Contents/MacOS/RetroCHD"
           cp /tmp/cdirip_arm64 "$APP/Contents/Resources/bin/cdirip"
-          CHDMAN_BIN="$(command -v chdman || find -L /opt/homebrew /usr/local -name chdman 2>/dev/null | head -n 1)"
+          CHDMAN_BIN="$(brew --prefix mame)/bin/chdman"
+          if [ ! -f "$CHDMAN_BIN" ]; then CHDMAN_BIN="$(find /opt/homebrew/Cellar/mame -name chdman -type f | head -n 1)"; fi
           echo "Found chdman at: $CHDMAN_BIN"
           cp "$CHDMAN_BIN" "$APP/Contents/Resources/bin/chdman"
           chmod +x "$APP/Contents/MacOS/RetroCHD" "$APP/Contents/Resources/bin/cdirip" "$APP/Contents/Resources/bin/chdman"
