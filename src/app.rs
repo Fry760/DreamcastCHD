@@ -396,9 +396,6 @@ impl DreamcastChdApp {
                         if ui.small_button("Scan Folder…").on_hover_text("Recursively scan a folder and subfolders for disc images").clicked() {
                             self.pick_input_folder();
                         }
-                        if ui.small_button("Scan Folder…").on_hover_text("Recursively scan a folder and subfolders for disc images").clicked() {
-                            self.pick_input_folder();
-                        }
                         if ui.small_button("Choose…").clicked() {
                             self.pick_output_folder();
                         }
