@@ -101,18 +101,35 @@ impl DreamcastChdApp {
     }
 
     fn enqueue_paths(&mut self, paths: Vec<PathBuf>) {
-        let mut added = 0usize;
+        let mut discovered: Vec<PathBuf> = Vec::new();
         let mut skipped = 0usize;
 
         for path in paths {
+            if path.is_dir() {
+                collect_disc_images_recursive(&path, &mut discovered);
+            } else if path.is_file() {
+                if InputFormat::from_path(&path).is_some() {
+                    discovered.push(path);
+                } else {
+                    skipped += 1;
+                }
+            } else {
+                skipped += 1;
+            }
+        }
+
+        discovered.sort();
+        discovered.dedup();
+
+        let mut added = 0usize;
+        for path in discovered {
+            if self.jobs.iter().any(|j| j.job.input_path == path) {
+                continue;
+            }
             let Some(format) = InputFormat::from_path(&path) else {
                 skipped += 1;
                 continue;
             };
-            if !path.is_file() {
-                skipped += 1;
-                continue;
-            }
             let output_path =
                 converter::default_output_path(&path, self.output_dir_override.as_deref());
             let id = self.next_job_id;
@@ -287,6 +304,15 @@ impl DreamcastChdApp {
         }
     }
 
+    fn pick_input_folder(&mut self) {
+        if let Some(folder) = rfd::FileDialog::new()
+            .set_title("Select folder to scan for disc images")
+            .pick_folder()
+        {
+            self.enqueue_paths(vec![folder]);
+        }
+    }
+
     fn pick_output_folder(&mut self) {
         if let Some(dir) = rfd::FileDialog::new()
             .set_title("Choose output folder for .chd files")
@@ -367,6 +393,12 @@ impl DreamcastChdApp {
                                 }
                             }
                         }
+                        if ui.small_button("Scan Folder…").on_hover_text("Recursively scan a folder and subfolders for disc images").clicked() {
+                            self.pick_input_folder();
+                        }
+                        if ui.small_button("Scan Folder…").on_hover_text("Recursively scan a folder and subfolders for disc images").clicked() {
+                            self.pick_input_folder();
+                        }
                         if ui.small_button("Choose…").clicked() {
                             self.pick_output_folder();
                         }
@@ -420,7 +452,7 @@ impl DreamcastChdApp {
             painter.text(
                 egui::pos2(center.x, title_y),
                 egui::Align2::CENTER_CENTER,
-                "Drop disc images (.cdi, .gdi, .cue, .iso, .toc, .zip) or .chd files",
+                "Drop disc images or folders here (.cdi, .gdi, .cue, .iso, .toc, .zip, .chd)",
                 FontId::proportional(16.0),
                 TEXT_PRIMARY,
             );
@@ -893,5 +925,50 @@ fn paint_dashed_rounded_rect(
                 remaining = if drawing { dash } else { gap };
             }
         }
+    }
+}
+
+fn collect_disc_images_recursive(dir: &Path, out: &mut Vec<PathBuf>) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let mut subdirs: Vec<PathBuf> = Vec::new();
+    let mut local_files: Vec<PathBuf> = Vec::new();
+
+    for entry in entries.flatten() {
+        let p = entry.path();
+        if p.is_dir() {
+            if p.file_name()
+                .and_then(|n| n.to_str())
+                .map(|n| n.starts_with('.') || n == "__MACOSX")
+                .unwrap_or(false)
+            {
+                continue;
+            }
+            subdirs.push(p);
+        } else if p.is_file() {
+            local_files.push(p);
+        }
+    }
+
+    let has_descriptor = local_files.iter().any(|p| {
+        p.extension()
+            .and_then(|e| e.to_str())
+            .map(|e| matches!(e.to_ascii_lowercase().as_str(), "gdi" | "cue" | "toc"))
+            .unwrap_or(false)
+    });
+
+    for f in local_files {
+        let Some(fmt) = InputFormat::from_path(&f) else {
+            continue;
+        };
+        if has_descriptor && matches!(fmt, InputFormat::IsoCd | InputFormat::IsoDvd) {
+            continue;
+        }
+        out.push(f);
+    }
+
+    for sub in subdirs {
+        collect_disc_images_recursive(&sub, out);
     }
 }
