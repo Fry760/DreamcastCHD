@@ -15,7 +15,7 @@ fn load_app_icon() -> Option<egui::IconData> {
 
 fn main() -> eframe::Result<()> {
     let mut viewport = egui::ViewportBuilder::default()
-        .with_title("DreamcastCHD")
+        .with_title("RetroCHD")
         .with_inner_size([720.0, 520.0])
         .with_min_inner_size([640.0, 420.0])
         .with_drag_and_drop(true);
@@ -24,7 +24,7 @@ fn main() -> eframe::Result<()> {
     }
     let options = eframe::NativeOptions { viewport, ..Default::default() };
     eframe::run_native(
-        "DreamcastCHD",
+        "RetroCHD",
         options,
         Box::new(|cc| Ok(Box::new(app::DreamcastChdApp::new(cc)))),
     )

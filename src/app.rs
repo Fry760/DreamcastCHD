@@ -135,7 +135,7 @@ impl DreamcastChdApp {
 
         if skipped > 0 && added == 0 {
             self.notice = Some((
-                "Unsupported file(s). Please drop .cdi, .gdi, or .cue files.".to_string(),
+                "Unsupported file(s). Drop .cdi, .gdi, .cue, .iso, .toc, .zip, or .chd files.".to_string(),
                 true,
             ));
         } else if skipped > 0 {
@@ -280,7 +280,7 @@ impl DreamcastChdApp {
     fn pick_input_files(&mut self) {
         let picked = rfd::FileDialog::new()
             .set_title("Select disc image(s) to convert")
-            .add_filter("Disc Images", &["cdi", "gdi", "cue", "CDI", "GDI", "CUE"])
+            .add_filter("Disc Images", &["cdi", "gdi", "cue", "iso", "toc", "zip", "chd", "CDI", "GDI", "CUE", "ISO", "TOC", "ZIP", "CHD"])
             .pick_files();
         if let Some(paths) = picked {
             self.enqueue_paths(paths);
@@ -308,7 +308,7 @@ impl DreamcastChdApp {
             ui.vertical(|ui| {
                 ui.horizontal(|ui| {
                     ui.label(
-                        RichText::new("DreamcastCHD")
+                        RichText::new("RetroCHD")
                             .size(22.0)
                             .strong()
                             .color(TEXT_PRIMARY),
@@ -320,7 +320,7 @@ impl DreamcastChdApp {
                     );
                 });
                 ui.label(
-                    RichText::new("Convert .cdi, .gdi, and .cue disc images to .chd")
+                    RichText::new("Universal CHD converter for .cdi, .gdi, .cue, .iso, .toc, .zip & .chd")
                         .size(12.0)
                         .color(TEXT_MUTED),
                 );
@@ -420,7 +420,7 @@ impl DreamcastChdApp {
             painter.text(
                 egui::pos2(center.x, title_y),
                 egui::Align2::CENTER_CENTER,
-                "Drop .cdi, .gdi, or .cue files here",
+                "Drop disc images (.cdi, .gdi, .cue, .iso, .toc, .zip) or .chd files",
                 FontId::proportional(16.0),
                 TEXT_PRIMARY,
             );
@@ -438,7 +438,7 @@ impl DreamcastChdApp {
                 painter.text(
                     egui::pos2(center.x, badge_y),
                     egui::Align2::CENTER_CENTER,
-                    "Audio/Data · Data/Data (auto-repack LBA 11702) → chdman createcd -f",
+                    "PS1 · PS2 · Dreamcast · Saturn · Sega CD · PSP · 3DO · Neo Geo CD",
                     FontId::monospace(11.0),
                     ACCENT_ORANGE_DIM,
                 );
@@ -785,7 +785,10 @@ fn format_badge(ui: &mut egui::Ui, format: InputFormat) {
     let color = match format {
         InputFormat::Cdi => ACCENT_ORANGE,
         InputFormat::Gdi => ACCENT_BLUE,
-        InputFormat::Cue => Color32::from_rgb(168, 130, 240),
+        InputFormat::Cue | InputFormat::Toc => Color32::from_rgb(168, 130, 240),
+        InputFormat::IsoCd | InputFormat::IsoDvd => Color32::from_rgb(72, 199, 178),
+        InputFormat::ZipArchive => ACCENT_YELLOW,
+        InputFormat::ChdExtract => ACCENT_GREEN,
     };
     Frame::new()
         .fill(color.linear_multiply(0.18))

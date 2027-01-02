@@ -15,30 +15,40 @@ use crate::tools::ToolPaths;
 static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum InputFormat {
-    Cdi,
-    Gdi,
-    Cue,
-}
+pub enum InputFormat { Cdi, Gdi, Cue, Toc, IsoCd, IsoDvd, ZipArchive, ChdExtract }
 
 impl InputFormat {
     pub fn from_path(path: &Path) -> Option<Self> {
-        let ext = path.extension()?.to_str()?.to_ascii_lowercase();
-        match ext.as_str() {
+        match path.extension()?.to_str()?.to_ascii_lowercase().as_str() {
             "cdi" => Some(Self::Cdi),
             "gdi" => Some(Self::Gdi),
             "cue" => Some(Self::Cue),
+            "toc" => Some(Self::Toc),
+            "iso" => Some(detect_iso_format(path)),
+            "zip" => Some(Self::ZipArchive),
+            "chd" => Some(Self::ChdExtract),
             _ => None,
         }
     }
-
     pub fn label(self) -> &'static str {
         match self {
-            Self::Cdi => "CDI",
-            Self::Gdi => "GDI",
-            Self::Cue => "CUE",
+            Self::Cdi => "CDI", Self::Gdi => "GDI", Self::Cue => "CUE", Self::Toc => "TOC",
+            Self::IsoCd => "ISO (CD)", Self::IsoDvd => "ISO (DVD)",
+            Self::ZipArchive => "ZIP", Self::ChdExtract => "CHD -> BIN/ISO",
         }
     }
+}
+
+fn detect_iso_format(path: &Path) -> InputFormat {
+    if fs::metadata(path).map(|m| m.len() > 850 * 1024 * 1024).unwrap_or(false) { return InputFormat::IsoDvd; }
+    if let Ok(mut f) = fs::File::open(path) {
+        use std::io::Seek;
+        let mut pvd = [0u8; 512];
+        if f.seek(std::io::SeekFrom::Start(0x8000)).is_ok() && f.read_exact(&mut pvd).is_ok() && pvd.windows(8).any(|w| w == b"PSP_GAME") {
+            return InputFormat::IsoDvd;
+        }
+    }
+    InputFormat::IsoCd
 }
 
 #[derive(Debug, Clone)]
@@ -390,26 +400,33 @@ fn run_job(
 
             Ok(ratio)
         }
-        InputFormat::Gdi | InputFormat::Cue => {
+        InputFormat::Gdi | InputFormat::Cue | InputFormat::Toc | InputFormat::IsoCd => {
             check_cancelled(cancel)?;
-            let _ = tx.send(WorkerEvent::Stage {
-                job_id: job.id,
-                stage: Stage::Compressing,
-            });
+            let _ = tx.send(WorkerEvent::Stage { job_id: job.id, stage: Stage::Compressing });
             repaint();
-
-            let work_dir = job.input_path.parent();
-            let ratio = run_chdman(
-                chdman,
-                &job.input_path,
-                &job.output_path,
-                work_dir,
-                job.id,
-                tx,
-                cancel,
-                repaint,
-            )?;
-            Ok(ratio)
+            run_chdman_subcmd(chdman, "createcd", &job.input_path, &job.output_path, job.input_path.parent(), job.id, tx, cancel, repaint)
+        }
+        InputFormat::IsoDvd => {
+            check_cancelled(cancel)?;
+            let _ = tx.send(WorkerEvent::Stage { job_id: job.id, stage: Stage::Compressing });
+            repaint();
+            run_chdman_subcmd(chdman, "createdvd", &job.input_path, &job.output_path, job.input_path.parent(), job.id, tx, cancel, repaint)
+        }
+        InputFormat::ZipArchive => {
+            check_cancelled(cancel)?;
+            let tmp = TempDirGuard::create().map_err(|e| JobError::Failed(e.to_string()))?;
+            let _ = tx.send(WorkerEvent::Stage { job_id: job.id, stage: Stage::Extracting });
+            let disc = extract_zip_and_find_disc(&job.input_path, tmp.path(), cancel)?;
+            let fmt = InputFormat::from_path(&disc).ok_or_else(|| JobError::Failed("Unsupported image in .zip".into()))?;
+            let inner = ConversionJob { id: job.id, input_path: disc, output_path: job.output_path.clone(), format: fmt };
+            run_job(&inner, tools, tx, cancel, repaint)
+        }
+        InputFormat::ChdExtract => {
+            check_cancelled(cancel)?;
+            let _ = tx.send(WorkerEvent::Stage { job_id: job.id, stage: Stage::Extracting });
+            repaint();
+            extract_chd_to_disc(chdman, &job.input_path, &job.output_path, job.id, tx, cancel, repaint)?;
+            Ok(None)
         }
     }
 }
@@ -505,29 +522,14 @@ fn run_logged_command(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn run_chdman(
-    chdman: &Path,
-    input_path: &Path,
-    output_path: &Path,
-    work_dir: Option<&Path>,
-    job_id: u64,
-    tx: &Sender<WorkerEvent>,
-    cancel: &AtomicBool,
-    repaint: &dyn Fn(),
-) -> Result<Option<f32>, JobError> {
-    send_log(
-        tx,
-        job_id,
-        format!(
-            "Running: chdman createcd -i {} -o {} -f",
-            input_path.display(),
-            output_path.display()
-        ),
-        repaint,
-    );
+fn run_chdman(chdman: &Path, input_path: &Path, output_path: &Path, work_dir: Option<&Path>, job_id: u64, tx: &Sender<WorkerEvent>, cancel: &AtomicBool, repaint: &dyn Fn()) -> Result<Option<f32>, JobError> {
+    run_chdman_subcmd(chdman, "createcd", input_path, output_path, work_dir, job_id, tx, cancel, repaint)
+}
 
+fn run_chdman_subcmd(chdman: &Path, subcmd: &str, input_path: &Path, output_path: &Path, work_dir: Option<&Path>, job_id: u64, tx: &Sender<WorkerEvent>, cancel: &AtomicBool, repaint: &dyn Fn()) -> Result<Option<f32>, JobError> {
+    send_log(tx, job_id, format!("Running: chdman {subcmd} -i {} -o {} -f", input_path.display(), output_path.display()), repaint);
     let mut cmd = Command::new(chdman);
-    cmd.arg("createcd")
+    cmd.arg(subcmd)
         .arg("-i")
         .arg(input_path)
         .arg("-o")
@@ -678,7 +680,7 @@ fn read_cr_lf_lines<R: Read>(mut reader: R, mut on_line: impl FnMut(String)) {
 
 /// Parses lines like: `Compressing, 42.3% complete... (ratio=61.5%)`
 pub fn parse_chdman_progress(line: &str) -> Option<(f32, Option<f32>)> {
-    let after = line.strip_prefix("Compressing, ")?;
+    let after = line.strip_prefix("Compressing, ").or_else(|| line.strip_prefix("Extracting, "))?;
     let pct_pos = after.find('%')?;
     let pct_str = after[..pct_pos].trim();
     let pct: f32 = pct_str.parse().ok()?;
@@ -695,7 +697,7 @@ pub fn parse_chdman_progress(line: &str) -> Option<(f32, Option<f32>)> {
 
 /// Parses lines like: `Compression complete ... final ratio = 58.2%`
 pub fn parse_chdman_complete(line: &str) -> Option<Option<f32>> {
-    if !line.starts_with("Compression complete") {
+    if !line.starts_with("Compression complete") && !line.starts_with("Extraction complete") {
         return None;
     }
     let ratio = line.find("final ratio =").and_then(|idx| {
@@ -711,7 +713,7 @@ pub fn default_output_path(input: &Path, output_dir_override: Option<&Path>) -> 
         .file_stem()
         .unwrap_or_else(|| std::ffi::OsStr::new("output"));
     let mut name = stem.to_os_string();
-    name.push(".chd");
+    if input.extension().and_then(|e| e.to_str()).map(|e| e.eq_ignore_ascii_case("chd")).unwrap_or(false) { name.push("_extracted"); } else { name.push(".chd"); }
     match output_dir_override {
         Some(dir) => dir.join(name),
         None => match input.parent() {
@@ -782,4 +784,42 @@ mod tests {
             PathBuf::from("/out/Sonic.chd")
         );
     }
+}
+
+fn extract_zip_and_find_disc(zip_path: &Path, dest_dir: &Path, cancel: &AtomicBool) -> Result<PathBuf, JobError> {
+    let file = fs::File::open(zip_path).map_err(|e| JobError::Failed(e.to_string()))?;
+    let mut archive = zip::ZipArchive::new(file).map_err(|e| JobError::Failed(e.to_string()))?;
+    let mut files = Vec::new();
+    for i in 0..archive.len() {
+        check_cancelled(cancel)?;
+        let mut entry = archive.by_index(i).map_err(|e| JobError::Failed(e.to_string()))?;
+        let Some(rel) = entry.enclosed_name() else { continue; };
+        let out = dest_dir.join(rel);
+        if entry.is_dir() { fs::create_dir_all(&out).map_err(|e| JobError::Failed(e.to_string()))?; }
+        else {
+            if let Some(p) = out.parent() { fs::create_dir_all(p).map_err(|e| JobError::Failed(e.to_string()))?; }
+            let mut f = fs::File::create(&out).map_err(|e| JobError::Failed(e.to_string()))?;
+            io::copy(&mut entry, &mut f).map_err(|e| JobError::Failed(e.to_string()))?;
+            files.push(out);
+        }
+    }
+    for ext in ["gdi", "cue", "toc", "cdi", "iso"] {
+        if let Some(p) = files.iter().find(|p| p.extension().and_then(|e| e.to_str()).map(|e| e.eq_ignore_ascii_case(ext)).unwrap_or(false)) {
+            return Ok(p.clone());
+        }
+    }
+    Err(JobError::Failed("No supported disc image found inside .zip".into()))
+}
+
+fn extract_chd_to_disc(chdman: &Path, input_chd: &Path, output_dir: &Path, job_id: u64, tx: &Sender<WorkerEvent>, cancel: &AtomicBool, repaint: &dyn Fn()) -> Result<(), JobError> {
+    let mut info = Command::new(chdman);
+    info.arg("info").arg("-i").arg(input_chd);
+    apply_no_window(&mut info);
+    let out = info.output().map_err(|e| JobError::Failed(e.to_string()))?;
+    let is_dvd = String::from_utf8_lossy(&out.stdout).contains("DVD");
+    fs::create_dir_all(output_dir).map_err(|e| JobError::Failed(e.to_string()))?;
+    let stem = input_chd.file_stem().and_then(|s| s.to_str()).unwrap_or("disc");
+    let (sub, target) = if is_dvd { ("extractdvd", output_dir.join(format!("{stem}.iso"))) } else { ("extractcd", output_dir.join(format!("{stem}.cue"))) };
+    run_chdman_subcmd(chdman, sub, input_chd, &target, Some(output_dir), job_id, tx, cancel, repaint)?;
+    Ok(())
 }

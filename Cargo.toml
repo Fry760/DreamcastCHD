@@ -1,17 +1,18 @@
 [package]
-name = "dreamcast-chd"
-version = "1.1.0"
+name = "RetroCHD"
+version = "2.0.0"
 edition = "2021"
 description = "Drag-and-drop macOS converter for .cdi, .gdi, and .cue disc images into .chd"
 
 [[bin]]
-name = "DreamcastCHD"
+name = "RetroCHD"
 path = "src/main.rs"
 
 [dependencies]
 eframe = "0.31"
 image = { version = "0.25.10", default-features = false, features = ["png"] }
 rfd = "0.15"
+zip = { version = "9.10.1", default-features = false, features = ["deflate"] }
 
 [profile.release]
 opt-level = 3
