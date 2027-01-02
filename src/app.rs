@@ -959,6 +959,9 @@ fn collect_disc_images_recursive(dir: &Path, out: &mut Vec<PathBuf>) {
         let Some(fmt) = InputFormat::from_path(&f) else {
             continue;
         };
+        if matches!(fmt, InputFormat::ChdExtract) {
+            continue;
+        }
         if has_descriptor && matches!(fmt, InputFormat::IsoCd | InputFormat::IsoDvd) {
             continue;
         }
