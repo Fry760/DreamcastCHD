@@ -20,7 +20,7 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
 
       - name: Install MAME (chdman) via Homebrew
-        run: brew install mame
+        run: brew install rom-tools
 
       - name: Compile cdirip (arm64) from source
         run: |
@@ -38,8 +38,8 @@ jobs:
           mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/bin" "$APP/Contents/Frameworks"
           cp target/release/RetroCHD "$APP/Contents/MacOS/RetroCHD"
           cp /tmp/cdirip_arm64 "$APP/Contents/Resources/bin/cdirip"
-          CHDMAN_BIN="$(brew list mame | grep -E "/chdman$" | head -n 1)"
-          CHDMAN_BIN="$(brew list mame | grep -E "/chdman$" | head -n 1)"
+          CHDMAN_BIN="$(brew list rom-tools | grep -E "/chdman$" | head -n 1)"
+          CHDMAN_BIN="$(brew list rom-tools | grep -E "/chdman$" | head -n 1)"
           echo "Found chdman at: $CHDMAN_BIN"
           cp "$CHDMAN_BIN" "$APP/Contents/Resources/bin/chdman"
           chmod +x "$APP/Contents/MacOS/RetroCHD" "$APP/Contents/Resources/bin/cdirip" "$APP/Contents/Resources/bin/chdman"
