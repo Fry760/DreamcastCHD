@@ -1,4 +1,4 @@
-# RetroCHD (v2.0.0) for macOS & Windows
+# RetroCHD (v2.1.0) for macOS & Windows
 
 A standalone drag-and-drop desktop utility that converts retro console disc images (`.cdi`, `.gdi`, `.cue`, `.iso`, `.toc`, `.zip`) into compressed `.chd` files—and extracts `.chd` archives back into `.cue`/`.bin` or `.iso`.
 
@@ -11,7 +11,7 @@ A standalone drag-and-drop desktop utility that converts retro console disc imag
 - **Reverse Extraction (`.chd` → `.cue`/`.bin` or `.iso`):** Drop any `.chd` file to unpack it automatically.
 
 ## Installation & First Launch (macOS Gatekeeper)
-1. Open `RetroCHD-2.0.0-macOS.dmg` and drag **RetroCHD.app** into your **Applications** folder.
+1. Open `RetroCHD-2.1.0-macOS.dmg` and drag **RetroCHD.app** into your **Applications** folder.
 2. Because this open-source app is ad-hoc signed rather than notarized with an Apple Developer certificate, **right-click** (or Control-click) **RetroCHD.app** in Applications and choose **Open** on first launch (or run `xattr -cr /Applications/RetroCHD.app` in Terminal).
 
 ## Credits & Underlying Tools
