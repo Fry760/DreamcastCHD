@@ -101,15 +101,19 @@ impl DreamcastChdApp {
     }
 
     fn enqueue_paths(&mut self, paths: Vec<PathBuf>) {
-        let mut discovered: Vec<PathBuf> = Vec::new();
+        let mut discovered: Vec<(PathBuf, bool)> = Vec::new(); // (path, from_folder)
         let mut skipped = 0usize;
 
         for path in paths {
             if path.is_dir() {
-                collect_disc_images_recursive(&path, &mut discovered);
+                let mut folder_files = Vec::new();
+                collect_disc_images_recursive(&path, &mut folder_files);
+                for f in folder_files {
+                    discovered.push((f, true));
+                }
             } else if path.is_file() {
                 if InputFormat::from_path(&path).is_some() {
-                    discovered.push(path);
+                    discovered.push((path, false));
                 } else {
                     skipped += 1;
                 }
@@ -118,11 +122,13 @@ impl DreamcastChdApp {
             }
         }
 
-        discovered.sort();
-        discovered.dedup();
+        discovered.sort_by(|a, b| a.0.cmp(&b.0));
+        discovered.dedup_by(|a, b| a.0 == b.0);
 
         let mut added = 0usize;
-        for path in discovered {
+        let mut already_exists = 0usize;
+
+        for (path, from_folder) in discovered {
             if self.jobs.iter().any(|j| j.job.input_path == path) {
                 continue;
             }
@@ -130,8 +136,18 @@ impl DreamcastChdApp {
                 skipped += 1;
                 continue;
             };
+            // Folder scan is compression-only: never queue existing .chd files for extraction
+            if from_folder && matches!(format, InputFormat::ChdExtract) {
+                continue;
+            }
             let output_path =
                 converter::default_output_path(&path, self.output_dir_override.as_deref());
+            // During folder scan, skip games whose target .chd already exists
+            if from_folder && output_path.exists() {
+                already_exists += 1;
+                continue;
+            }
+
             let id = self.next_job_id;
             self.next_job_id += 1;
             self.jobs.push(JobView {
@@ -150,10 +166,21 @@ impl DreamcastChdApp {
             added += 1;
         }
 
-        if skipped > 0 && added == 0 {
+        if skipped > 0 && added == 0 && already_exists == 0 {
             self.notice = Some((
-                "Unsupported file(s). Drop .cdi, .gdi, .cue, .iso, .toc, .zip, or .chd files.".to_string(),
+                "Unsupported file(s). Drop .cdi, .gdi, .cue, .iso, .toc, .zip, or .chd files."
+                    .to_string(),
                 true,
+            ));
+        } else if already_exists > 0 && added == 0 {
+            self.notice = Some((
+                format!("All {already_exists} disc image(s) in folder already have .chd files."),
+                false,
+            ));
+        } else if already_exists > 0 {
+            self.notice = Some((
+                format!("Queued {added} file(s); skipped {already_exists} already converted."),
+                false,
             ));
         } else if skipped > 0 {
             self.notice = Some((
